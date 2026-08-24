@@ -34,11 +34,14 @@ const SIZES = {
 
 const BASE = [140, 130, 255];
 const SIGNAL = [34, 211, 197];
+const Z_RANGE = 220;
+const FOCAL = 640;
+const MAX_TILT = 0.22;
 
 const TIER_CONFIG = {
-  desktop: { perColumn: 26, maxPackets: 40, maxLabels: 5 },
-  tablet: { perColumn: 13, maxPackets: 20, maxLabels: 3 },
-  mobile: { perColumn: 7, maxPackets: 10, maxLabels: 2 },
+  desktop: { perColumn: 11, maxPackets: 20, maxLabels: 4 },
+  tablet: { perColumn: 6, maxPackets: 10, maxLabels: 3 },
+  mobile: { perColumn: 4, maxPackets: 6, maxLabels: 2 },
 };
 
 const LABEL_TEMPLATES = {
@@ -132,6 +135,8 @@ export function createInfrastructureSim({ width, height }) {
 
   const startTime = performance.now();
   const mouse = { x: -9999, y: -9999, active: false };
+  let scrollY = 0;
+  let scrollYSmooth = 0;
 
   let nodes = [];
   let edges = [];
@@ -188,8 +193,8 @@ export function createInfrastructureSim({ width, height }) {
           activity: 0,
           phase: Math.random() * Math.PI * 2,
           speed: 0.2 + Math.random() * 0.3,
-          revealAt: c * 220 + Math.random() * 200,
-          visible: false,
+          revealAt: 300 + c * 260 + Math.random() * 130,
+          revealAlpha: 0,
         };
         nodes.push(node);
         colNodes.push(node);
@@ -204,7 +209,7 @@ export function createInfrastructureSim({ width, height }) {
         const sorted = [...to].sort(
           (p, q) => Math.abs(p.baseY - a.baseY) - Math.abs(q.baseY - a.baseY)
         );
-        const linkCount = 1 + Math.floor(Math.random() * 2);
+        const linkCount = Math.random() < 0.3 ? 2 : 1;
         sorted.slice(0, linkCount).forEach((b) => {
           edges.push({ aId: a.id, bId: b.id });
         });
@@ -220,13 +225,10 @@ export function createInfrastructureSim({ width, height }) {
     return edges.filter((e) => e.aId === nodeId);
   }
 
-  function spawnPacket(big = false) {
-    if (packets.length >= cfg.maxPackets) return;
-    const starters = nodes.filter((n) => n.type === 'TRIGGER' || n.type === 'WEBHOOK');
-    if (!starters.length) return;
-    const start = starters[Math.floor(Math.random() * starters.length)];
+  function spawnFrom(start, big = false) {
+    if (packets.length >= cfg.maxPackets) return false;
     const options = forwardEdges(start.id);
-    if (!options.length) return;
+    if (!options.length) return false;
 
     const branchCount = big && options.length > 1 ? 2 : 1;
     const chosen = [...options].sort(() => Math.random() - 0.5).slice(0, branchCount);
@@ -240,6 +242,14 @@ export function createInfrastructureSim({ width, height }) {
       });
     });
     start.activity = 1;
+    return true;
+  }
+
+  function spawnPacket(big = false) {
+    const starters = nodes.filter((n) => n.type === 'TRIGGER' || n.type === 'WEBHOOK');
+    if (!starters.length) return;
+    const start = starters[Math.floor(Math.random() * starters.length)];
+    spawnFrom(start, big);
   }
 
   function addLabel(node) {
@@ -274,6 +284,10 @@ export function createInfrastructureSim({ width, height }) {
     mouse.y = -9999;
   }
 
+  function setScroll(y) {
+    scrollY = y;
+  }
+
   let lastT = null;
 
   function step(now) {
@@ -293,12 +307,31 @@ export function createInfrastructureSim({ width, height }) {
 
     if (initT >= 1 && Math.random() < current.spawnRate) spawnPacket(false);
 
+    scrollYSmooth += (scrollY - scrollYSmooth) * 0.06;
+    const scrollShift = Math.max(-70, Math.min(70, scrollYSmooth * 0.04));
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const parX = mouse.active ? (mouse.x - cx) / cx : 0;
+    const parY = mouse.active ? (mouse.y - cy) / cy : 0;
+    const rotAngle = Math.sin(elapsed * 0.00006) * MAX_TILT;
+    const cosA = Math.cos(rotAngle);
+    const sinA = Math.sin(rotAngle);
+
     nodes.forEach((n) => {
-      n.visible = elapsed > n.revealAt;
-      if (!n.visible) return;
+      const revealT = Math.min(1, Math.max(0, (elapsed - n.revealAt) / 550));
+      n.revealAlpha = revealT * revealT * (3 - 2 * revealT);
+      if (revealT > 0 && revealT < 1) {
+        n.activity = Math.max(n.activity, Math.sin(revealT * Math.PI));
+      }
 
       n.x = n.baseX + Math.sin(elapsed * 0.0004 * n.speed + n.phase) * 6;
       n.y = n.baseY + Math.cos(elapsed * 0.00035 * n.speed + n.phase) * 6;
+
+      // depth parallax: nearer nodes swing further with cursor/scroll, giving a real sense of layers
+      const depthPar = (n.depth - 0.4) / 0.6;
+      n.x += parX * 46 * depthPar;
+      n.y += parY * 32 * depthPar + scrollShift * (0.3 + depthPar * 0.7);
 
       if (mouse.active) {
         const dx = n.x - mouse.x;
@@ -325,6 +358,17 @@ export function createInfrastructureSim({ width, height }) {
 
       n.x += n.offsetX;
       n.y += n.offsetY;
+
+      // slow 3D orbit: rotate the field around a vertical axis and re-project with perspective
+      const z = (n.depth - 0.7) * Z_RANGE;
+      const relX = n.x - cx;
+      const rotX = relX * cosA - z * sinA;
+      const rotZ = relX * sinA + z * cosA;
+      const scale = FOCAL / (FOCAL + rotZ);
+      n.x = cx + rotX * scale;
+      n.y = cy + (n.y - cy) * scale;
+      n.projScale = scale;
+
       n.activity *= 0.94;
       if (highlightTypes.includes(n.type)) {
         n.activity = Math.max(n.activity, 0.35);
@@ -388,14 +432,23 @@ export function createInfrastructureSim({ width, height }) {
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, w, h);
 
+    const vignette = ctx.createRadialGradient(
+      w / 2, h / 2, Math.min(w, h) * 0.25,
+      w / 2, h / 2, Math.max(w, h) * 0.75
+    );
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, w, h);
+
     edges.forEach((e) => {
       const a = nodeMap.get(e.aId);
       const b = nodeMap.get(e.bId);
-      if (!a || !b || !a.visible || !b.visible) return;
+      if (!a || !b) return;
       const hovered =
         mouse.active &&
         (Math.hypot(a.x - mouse.x, a.y - mouse.y) < 60 || Math.hypot(b.x - mouse.x, b.y - mouse.y) < 60);
-      const alpha = (hovered ? 0.35 : 0.08) * Math.min(contentAlphaAt(a.x), contentAlphaAt(b.x));
+      const alpha = (hovered ? 0.35 : 0.08) * Math.min(contentAlphaAt(a.x), contentAlphaAt(b.x)) * Math.min(a.revealAlpha, b.revealAlpha);
       ctx.strokeStyle = `rgba(111,92,255,${alpha})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -405,11 +458,20 @@ export function createInfrastructureSim({ width, height }) {
     });
 
     nodes.forEach((n) => {
-      if (!n.visible) return;
       const [r, g, bC] = mixColor(n.activity);
-      const alpha = (0.35 + 0.55 * n.depth) * contentAlphaAt(n.x);
+      const alpha = (0.22 + 0.7 * n.depth) * contentAlphaAt(n.x) * n.revealAlpha;
+      const size = SIZES[n.type] * (0.55 + 0.75 * n.depth) * (1 + n.activity * 0.6) * (n.projScale || 1);
+
+      const glowR = size * 3.2;
+      const glow = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, glowR);
+      glow.addColorStop(0, `rgba(${r},${g},${bC},${alpha * 0.45})`);
+      glow.addColorStop(1, `rgba(${r},${g},${bC},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = `rgba(${r},${g},${bC},${alpha})`;
-      const size = SIZES[n.type] * (0.8 + 0.4 * n.depth) * (1 + n.activity * 0.6);
       drawShape(ctx, SHAPES[n.type], n.x, n.y, size);
       ctx.fill();
 
@@ -427,11 +489,41 @@ export function createInfrastructureSim({ width, height }) {
       if (!a || !b) return;
       const x = a.x + (b.x - a.x) * p.t;
       const y = a.y + (b.y - a.y) * p.t;
-      const alpha = (p.big ? 0.95 : 0.8) * contentAlphaAt(x);
-      ctx.fillStyle = `rgba(34,211,197,${alpha})`;
+      const contentAlpha = contentAlphaAt(x);
+      const flicker = 0.7 + Math.random() * 0.3;
+
+      const glowR = (p.big ? 8 : 5.5) * flicker;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, glowR);
+      glow.addColorStop(0, `rgba(160,255,240,${0.5 * flicker * contentAlpha})`);
+      glow.addColorStop(1, 'rgba(34,211,197,0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, p.big ? 2.6 : 1.8, 0, Math.PI * 2);
+      ctx.arc(x, y, glowR, 0, Math.PI * 2);
       ctx.fill();
+
+      const coreColor = flicker > 0.92 ? '220,255,250' : '34,211,197';
+      ctx.strokeStyle = `rgba(${coreColor},${flicker * contentAlpha})`;
+      ctx.lineWidth = p.big ? 1.6 : 1.1;
+      ctx.beginPath();
+      ctx.arc(x, y, (p.big ? 1.5 : 1.05) * (0.85 + flicker * 0.3), 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (Math.random() < 0.4) {
+        const sparks = 1 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < sparks; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const len = 2.2 + Math.random() * 3.8;
+          const midAngle = angle + (Math.random() - 0.5) * 1.2;
+          const midLen = len * 0.5;
+          ctx.strokeStyle = `rgba(200,255,245,${0.6 * flicker * contentAlpha})`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(midAngle) * midLen, y + Math.sin(midAngle) * midLen);
+          ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+          ctx.stroke();
+        }
+      }
     });
 
     ctx.font = '10px monospace';
@@ -442,5 +534,5 @@ export function createInfrastructureSim({ width, height }) {
     });
   }
 
-  return { resize, setMouse, clearMouse, setMode, step, draw };
+  return { resize, setMouse, clearMouse, setScroll, setMode, step, draw };
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import AIInfrastructureBackground from './components/AIInfrastructureBackground.jsx';
 import Cursor from './components/Cursor.jsx';
+import Chatbot from './components/Chatbot.jsx';
 import Nav from './components/Nav.jsx';
 import Hero from './components/Hero.jsx';
 import WorkBuilt from './components/WorkBuilt.jsx';
@@ -41,6 +42,7 @@ export default function App() {
     <>
       <AIInfrastructureBackground />
       <Cursor />
+      <Chatbot />
       <Nav />
       <Hero />
       <main>

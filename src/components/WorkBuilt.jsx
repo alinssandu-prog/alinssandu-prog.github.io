@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import TiltCard from './TiltCard.jsx';
+import Modal from './Modal.jsx';
 
 function IconVoice() {
   return (
@@ -58,6 +60,13 @@ const ITEMS = [
     span: 2,
     title: 'Cutting hold times without cutting corners',
     body: "Architected a self-service voice flow that resolves policy cancellation and document requests without ever routing to an agent — sending customers a direct SMS with a cancellation link or document form. Fine-tuned ASR sensitivity and input timeouts, added landline detection to skip steps that can't apply, and slowed the bot's pace after live testing showed it gave callers real room to respond. Shaped side-by-side with the customer through hands-on test sessions.",
+    blueprint: [
+      { type: 'TRIGGER', label: 'Inbound call — policy cancellation or document request' },
+      { type: 'LOGIC', label: 'Intent detected via NLU, landline vs. mobile checked' },
+      { type: 'AGENT', label: 'Voice bot confirms details, paced for clarity' },
+      { type: 'AUTOMATION', label: 'Confirmation step skipped automatically on landlines' },
+      { type: 'OUTPUT', label: 'SMS sent with cancellation link or document form' },
+    ],
   },
   {
     tag: 'Localization',
@@ -66,6 +75,13 @@ const ITEMS = [
     span: 1,
     title: 'One bot, fluent in two languages',
     body: 'Engineered bilingual intent and lexicon recognition so a single voice bot understands and responds naturally in English and Portuguese — then took it further, dynamically adapting the deflection SMS content to match whichever language the caller selects.',
+    blueprint: [
+      { type: 'TRIGGER', label: 'Caller selects language via DTMF' },
+      { type: 'LOGIC', label: 'Bilingual NLU — dedicated lexicons for EN and PT' },
+      { type: 'AGENT', label: 'Bot converses natively in the selected language' },
+      { type: 'AUTOMATION', label: 'Deflection SMS content adapted to match' },
+      { type: 'OUTPUT', label: 'Caller receives everything in their own language' },
+    ],
   },
   {
     tag: 'Computer Vision',
@@ -74,6 +90,13 @@ const ITEMS = [
     span: 1,
     title: 'Turning a photo into a repair plan',
     body: 'Gave a household insurance bot computer vision: customers snap a photo of damaged property — a cracked stovetop, for example — and get instant repair guidance and partner-store recommendations, no adjuster call required.',
+    blueprint: [
+      { type: 'TRIGGER', label: 'Customer submits a photo of damaged property' },
+      { type: 'AI', label: 'Image recognition identifies the type of damage' },
+      { type: 'LOGIC', label: 'Matched against repair guidance rules' },
+      { type: 'API', label: 'Partner-store lookup by location and damage type' },
+      { type: 'OUTPUT', label: 'Repair guidance and store recommendation delivered' },
+    ],
   },
   {
     tag: 'Geolocation',
@@ -82,6 +105,13 @@ const ITEMS = [
     span: 1,
     title: 'Pinpointing accidents without the guesswork',
     body: 'Replaced vague verbal directions with precision: added geolocation capture to a chat/voice flow so customers mark the exact accident location on the spot, cutting ambiguity out of claims intake.',
+    blueprint: [
+      { type: 'TRIGGER', label: 'Customer starts an accident report' },
+      { type: 'WEBHOOK', label: 'Geolocation capture requested from the device' },
+      { type: 'AGENT', label: 'Bot confirms the exact location on a map' },
+      { type: 'DATABASE', label: 'Precise location logged to the claim record' },
+      { type: 'OUTPUT', label: 'Claim intake proceeds with zero ambiguity' },
+    ],
   },
   {
     tag: 'Prototype',
@@ -91,10 +121,18 @@ const ITEMS = [
     prototype: true,
     title: 'Predicting the storm before it hits',
     body: 'Proposed a proactive alerting concept tied to live weather data — warning customers ahead of hailstorms so they can move their car before the damage happens. A shift from reactive support to prevention-first insurance.',
+    blueprint: [
+      { type: 'TRIGGER', label: 'Live weather feed flags an incoming hailstorm' },
+      { type: 'LOGIC', label: 'Risk zone matched against customer addresses' },
+      { type: 'AUTOMATION', label: 'Proactive alert queued for affected customers' },
+      { type: 'OUTPUT', label: '"Move your car" — sent before the damage happens' },
+    ],
   },
 ];
 
 export default function WorkBuilt() {
+  const [activeItem, setActiveItem] = useState(null);
+
   return (
     <section id="work" className="section">
       <h3 className="section-title">Work Built</h3>
@@ -106,15 +144,39 @@ export default function WorkBuilt() {
               className={`work-card ${item.prototype ? 'work-card-prototype' : ''}`}
               key={item.title}
               style={{ '--group-accent': item.accent, gridColumn: `span ${item.span}` }}
+              onClick={() => setActiveItem(item)}
             >
               <span className="work-icon" aria-hidden="true"><Icon /></span>
               <span className="work-tag">{item.tag}{item.prototype ? ' — not shipped' : ''}</span>
               <h4>{item.title}</h4>
               <p>{item.body}</p>
+              <span className="work-view-flow">View flow blueprint →</span>
             </TiltCard>
           );
         })}
       </div>
+
+      {activeItem && (
+        <Modal onClose={() => setActiveItem(null)}>
+          <div className="blueprint" style={{ '--group-accent': activeItem.accent }}>
+            <span className="work-tag">{activeItem.tag}</span>
+            <h4 className="blueprint-title">{activeItem.title}</h4>
+            <div className="blueprint-steps">
+              {activeItem.blueprint.map((step, i) => (
+                <div className="blueprint-step" key={i}>
+                  <div className="blueprint-step-row">
+                    <span className="blueprint-type">{step.type}</span>
+                    <p className="blueprint-label">{step.label}</p>
+                  </div>
+                  {i < activeItem.blueprint.length - 1 && (
+                    <span className="blueprint-arrow" aria-hidden="true">↓</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

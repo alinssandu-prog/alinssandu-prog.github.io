@@ -30,7 +30,6 @@ const GROUPS = [
 const LANGUAGES = [
   { name: 'Romanian', label: 'Native', level: 5 },
   { name: 'English', label: 'Professional Working', level: 4 },
-  { name: 'French', label: 'Elementary', level: 2 },
 ];
 
 export default function Skills() {

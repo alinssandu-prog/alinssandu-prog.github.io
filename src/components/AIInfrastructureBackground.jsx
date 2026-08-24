@@ -39,6 +39,10 @@ export default function AIInfrastructureBackground() {
       sim.clearMouse();
     }
 
+    function onScroll() {
+      sim.setScroll(window.scrollY);
+    }
+
     let raf = null;
     let running = true;
 
@@ -92,6 +96,7 @@ export default function AIInfrastructureBackground() {
     if (!reduceMotion) {
       window.addEventListener('mousemove', onMouseMove);
       window.addEventListener('mouseleave', onMouseLeave);
+      window.addEventListener('scroll', onScroll, { passive: true });
       raf = requestAnimationFrame(loop);
     } else {
       sim.step(performance.now());
@@ -104,6 +109,7 @@ export default function AIInfrastructureBackground() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseleave', onMouseLeave);
+      window.removeEventListener('scroll', onScroll);
       if (sectionObserver) sectionObserver.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };

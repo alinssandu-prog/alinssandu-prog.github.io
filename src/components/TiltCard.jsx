@@ -1,6 +1,6 @@
 import { useTilt } from '../hooks/useTilt.js';
 
-export default function TiltCard({ className = '', style, children }) {
+export default function TiltCard({ className = '', style, onClick, children }) {
   const { ref, onMouseMove, onMouseLeave } = useTilt();
 
   return (
@@ -10,6 +10,7 @@ export default function TiltCard({ className = '', style, children }) {
       style={style}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
+      onClick={onClick}
       data-cursor="hover"
     >
       {children}
