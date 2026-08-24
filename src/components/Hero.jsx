@@ -1,8 +1,7 @@
 export default function Hero() {
   return (
-    <header className="hero">
+    <header className="hero" id="hero">
       <div className="hero-content">
-        <p className="eyebrow">Bucharest, Romania</p>
         <h1>I design conversational AI systems people actually want to use.</h1>
         <h2>
           Bot Engineer <span className="dot">•</span> Conversational AI

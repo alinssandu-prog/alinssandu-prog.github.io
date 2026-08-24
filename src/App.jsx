@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import ParticleBackground from './components/ParticleBackground.jsx';
+import AIInfrastructureBackground from './components/AIInfrastructureBackground.jsx';
 import Cursor from './components/Cursor.jsx';
 import Nav from './components/Nav.jsx';
 import Hero from './components/Hero.jsx';
@@ -39,7 +39,7 @@ export default function App() {
 
   return (
     <>
-      <ParticleBackground />
+      <AIInfrastructureBackground />
       <Cursor />
       <Nav />
       <Hero />
