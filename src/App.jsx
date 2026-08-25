@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import AIInfrastructureBackground from './components/AIInfrastructureBackground.jsx';
+import ShaderInfrastructureBackground from './components/ShaderInfrastructureBackground.jsx';
 import Cursor from './components/Cursor.jsx';
 import Chatbot from './components/Chatbot.jsx';
 import Nav from './components/Nav.jsx';
@@ -40,7 +40,7 @@ export default function App() {
 
   return (
     <>
-      <AIInfrastructureBackground />
+      <ShaderInfrastructureBackground />
       <Cursor />
       <Chatbot />
       <Nav />

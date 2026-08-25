@@ -8,9 +8,9 @@ export default function Hero() {
         </h2>
         <p className="summary">
           I design and deliver intelligent, scalable chatbot systems powered by NLU and Agentic AI —
-          from conversation architecture to production deployment. My background in UX and visual design
-          shapes how I build: low-code, human-centered, and focused on experiences that feel effortless
-          to the people using them.
+          from conversation architecture to production deployment. My background in business analysis
+          shapes how I build: translating real business needs into low-code solutions focused on
+          experiences that feel effortless to the people using them.
         </p>
         <div className="hero-links">
           <a className="btn btn-primary" href="#contact" data-cursor="hover">Get in touch</a>

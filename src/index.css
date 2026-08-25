@@ -961,3 +961,29 @@ footer {
   padding: 4px 0 4px 45px;
   font-size: 0.9rem;
 }
+
+/* WebGL background overlays */
+.webgl-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+.webgl-node-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 44;
+  pointer-events: none;
+  font-family: monospace;
+  font-size: 9px;
+  color: rgba(223, 247, 242, 0.8);
+  opacity: 0;
+  will-change: transform, opacity;
+}

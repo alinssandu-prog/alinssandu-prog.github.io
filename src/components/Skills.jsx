@@ -12,13 +12,8 @@ const GROUPS = [
     ],
   },
   {
-    title: 'UX & Design',
-    accent: 'var(--accent-2)',
-    skills: ['UX Design', 'Figma', 'Visual & Interaction Design'],
-  },
-  {
     title: 'Systems & Process',
-    accent: 'var(--accent-3)',
+    accent: 'var(--accent-2)',
     skills: [
       'Document & Image Processing Integration',
       'Enterprise System Integration',

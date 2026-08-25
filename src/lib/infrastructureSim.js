@@ -127,11 +127,21 @@ function drawShape(ctx, shape, x, y, r) {
   }
 }
 
+const BLOOM_SCALE = 0.28;
+
 export function createInfrastructureSim({ width, height }) {
   let w = width;
   let h = height;
   let tier = pickTier(w, navigator.hardwareConcurrency || 8);
   let cfg = TIER_CONFIG[tier];
+
+  const bloomCanvas = document.createElement('canvas');
+  const bloomCtx = bloomCanvas.getContext('2d');
+  function sizeBloomCanvas() {
+    bloomCanvas.width = Math.max(1, Math.floor(w * BLOOM_SCALE));
+    bloomCanvas.height = Math.max(1, Math.floor(h * BLOOM_SCALE));
+  }
+  sizeBloomCanvas();
 
   const startTime = performance.now();
   const mouse = { x: -9999, y: -9999, active: false };
@@ -269,6 +279,7 @@ export function createInfrastructureSim({ width, height }) {
       tier = newTier;
       cfg = TIER_CONFIG[tier];
     }
+    sizeBloomCanvas();
     build();
   }
 
@@ -410,6 +421,44 @@ export function createInfrastructureSim({ width, height }) {
     return Math.abs(x - centerX) < half ? 0.4 : 1;
   }
 
+  function drawBloomSource() {
+    bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+    bloomCtx.globalCompositeOperation = 'lighter';
+
+    nodes.forEach((n) => {
+      if (n.activity < 0.12 || !n.revealAlpha) return;
+      const [r, g, bC] = mixColor(n.activity);
+      const alpha = Math.min(1, n.activity) * n.revealAlpha * contentAlphaAt(n.x);
+      if (alpha <= 0.01) return;
+      const size = SIZES[n.type] * (0.55 + 0.75 * n.depth) * (1 + n.activity * 0.6) * (n.projScale || 1);
+      bloomCtx.fillStyle = `rgba(${r},${g},${bC},${alpha})`;
+      bloomCtx.beginPath();
+      bloomCtx.arc(n.x * BLOOM_SCALE, n.y * BLOOM_SCALE, Math.max(1, size * BLOOM_SCALE * 1.8), 0, Math.PI * 2);
+      bloomCtx.fill();
+    });
+
+    packets.forEach((p) => {
+      const a = nodeMap.get(p.aId);
+      const b = nodeMap.get(p.bId);
+      if (!a || !b) return;
+      const x = a.x + (b.x - a.x) * p.t;
+      const y = a.y + (b.y - a.y) * p.t;
+      const alpha = 0.9 * contentAlphaAt(x);
+      bloomCtx.fillStyle = `rgba(180,255,240,${alpha})`;
+      bloomCtx.beginPath();
+      bloomCtx.arc(
+        x * BLOOM_SCALE,
+        y * BLOOM_SCALE,
+        Math.max(1.2, (p.big ? 8 : 5.5) * BLOOM_SCALE * 1.8),
+        0,
+        Math.PI * 2
+      );
+      bloomCtx.fill();
+    });
+
+    bloomCtx.globalCompositeOperation = 'source-over';
+  }
+
   function draw(ctx) {
     ctx.clearRect(0, 0, w, h);
 
@@ -441,6 +490,14 @@ export function createInfrastructureSim({ width, height }) {
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, w, h);
 
+    drawBloomSource();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.filter = 'blur(7px)';
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(bloomCanvas, 0, 0, bloomCanvas.width, bloomCanvas.height, 0, 0, w, h);
+    ctx.restore();
+
     edges.forEach((e) => {
       const a = nodeMap.get(e.aId);
       const b = nodeMap.get(e.bId);
@@ -464,7 +521,7 @@ export function createInfrastructureSim({ width, height }) {
 
       const glowR = size * 3.2;
       const glow = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, glowR);
-      glow.addColorStop(0, `rgba(${r},${g},${bC},${alpha * 0.45})`);
+      glow.addColorStop(0, `rgba(${r},${g},${bC},${alpha * 0.3})`);
       glow.addColorStop(1, `rgba(${r},${g},${bC},0)`);
       ctx.fillStyle = glow;
       ctx.beginPath();
